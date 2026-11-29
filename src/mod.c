@@ -1,17 +1,16 @@
 #include <modtopia/modtopia.h>
-#include <stdatomic.h>
 #include <stdint.h>
 
 MT_DECLARE_MOD()
 
 static const MtHost *g_host = NULL;
 static MtMod *g_mod = NULL;
-static atomic_uint g_pod_slots = 140;
+static volatile uint32_t g_pod_slots = 140;
 
 static void update_setting(void) {
     double v = g_host->config_number(g_mod, "slots");
     uint32_t clamped = (v < 80.0) ? 80u : (v > 140.0 ? 140u : (uint32_t)v);
-    atomic_store_explicit(&g_pod_slots, clamped, memory_order_relaxed);
+    g_pod_slots = clamped;
 }
 
 static void on_config_changed(MtMod *mod, const char *key, void *user) {
@@ -23,7 +22,7 @@ static int on_pod_cap_1(MtHookCtx *ctx, void *user) {
     (void)user;
     uint32_t idx = (uint32_t)g_host->reg_get(ctx, 9) & 0xffu;
     if (idx == 0x1bu || idx == 0x1cu) {
-        g_host->reg_set(ctx, 8, atomic_load_explicit(&g_pod_slots, memory_order_relaxed));
+        g_host->reg_set(ctx, 8, g_pod_slots);
     }
     return MT_CONTINUE;
 }
@@ -32,7 +31,7 @@ static int on_pod_cap_2(MtHookCtx *ctx, void *user) {
     (void)user;
     uint32_t idx = (uint32_t)g_host->reg_get(ctx, 22) & 0xffu;
     if (idx == 0x1bu || idx == 0x1cu) {
-        g_host->reg_set(ctx, 9, atomic_load_explicit(&g_pod_slots, memory_order_relaxed));
+        g_host->reg_set(ctx, 9, g_pod_slots);
     }
     return MT_CONTINUE;
 }
@@ -41,7 +40,7 @@ static int on_pod_cap_3_4(MtHookCtx *ctx, void *user) {
     (void)user;
     uint32_t idx = (uint32_t)g_host->reg_get(ctx, 8) & 0xffu;
     if (idx == 0x1bu || idx == 0x1cu) {
-        g_host->reg_set(ctx, 9, atomic_load_explicit(&g_pod_slots, memory_order_relaxed));
+        g_host->reg_set(ctx, 9, g_pod_slots);
     }
     return MT_CONTINUE;
 }
