@@ -1,0 +1,48 @@
+id = "bigger_portal_pod"
+name = "Bigger Portal Pod"
+version = "1.0.0"
+authors = ["Masoreshi"]
+description = "Expands the Portal Pod storage capacity from 80 up to 140 slots (7 pages). Before removing this mod, move items out of slots 81-140."
+license = "MIT"
+loader = ">=0.1.0 <1.0.0"
+game = ["2.0.1"]
+affects = "gameplay"
+
+[[settings]]
+key = "slots"
+type = "number"
+min = 80
+max = 140
+step = 20
+default = 140
+label = "Portal Pod slot capacity"
+
+[[hooks."2.0.1"]]
+name = "pod_cap_1"
+target = "main+0x2877fc"
+word = 0x78697957
+kind = "take_over"
+
+[[hooks."2.0.1"]]
+name = "pod_cap_2"
+target = "main+0x2ee480"
+word = 0x51006ec8
+kind = "take_over"
+
+[[hooks."2.0.1"]]
+name = "pod_cap_3"
+target = "main+0x2ee520"
+word = 0x51006d0a
+kind = "take_over"
+
+[[hooks."2.0.1"]]
+name = "pod_cap_4"
+target = "main+0x5b1cf0"
+word = 0x51006d0b
+kind = "take_over"
+
+[[hooks."2.0.1"]]
+name = "pod_ui_pages_1"
+target = "main+0xfeabb0"
+word = 0x6b14001f
+kind = "take_over"
