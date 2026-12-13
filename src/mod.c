@@ -1,11 +1,13 @@
 #include <modtopia/modtopia.h>
 #include <stdint.h>
+#include <string.h>
 
 MT_DECLARE_MOD()
 
 static const MtHost *g_host = NULL;
 static MtMod *g_mod = NULL;
 static volatile uint32_t g_pod_slots = 140;
+static int g_cap1_idx_reg = 9;
 
 static void update_setting(void) {
     double v = g_host->config_number(g_mod, "slots");
@@ -20,7 +22,7 @@ static void on_config_changed(MtMod *mod, const char *key, void *user) {
 
 static int on_pod_cap_1(MtHookCtx *ctx, void *user) {
     (void)user;
-    uint32_t idx = (uint32_t)g_host->reg_get(ctx, 9) & 0xffu;
+    uint32_t idx = (uint32_t)g_host->reg_get(ctx, g_cap1_idx_reg) & 0xffu;
     if (idx == 0x1bu || idx == 0x1cu) {
         g_host->reg_set(ctx, 8, g_pod_slots);
     }
@@ -45,7 +47,16 @@ static int on_pod_cap_3_4(MtHookCtx *ctx, void *user) {
     return MT_CONTINUE;
 }
 
-static int on_pod_ui_pages_1(MtHookCtx *ctx, void *user) {
+static int on_pod_cap_5_6(MtHookCtx *ctx, void *user) {
+    (void)user;
+    uint32_t idx = (uint32_t)g_host->reg_get(ctx, 28) & 0xffu;
+    if (idx == 0x1bu || idx == 0x1cu) {
+        g_host->reg_set(ctx, 8, g_pod_slots);
+    }
+    return MT_CONTINUE;
+}
+
+static int on_pod_ui_pages(MtHookCtx *ctx, void *user) {
     (void)user;
     uint64_t widget = g_host->reg_get(ctx, 19);
     uint8_t container_id = 0;
@@ -63,11 +74,20 @@ MT_EXPORT int mod_init(const MtHost *host, MtMod *mod) {
     g_mod = mod;
     update_setting();
 
+    int is_300 = (host->game_version != NULL && strcmp(host->game_version, "3.0.0") == 0);
+    g_cap1_idx_reg = is_300 ? 10 : 9;
+
     host->on_config_changed(mod, on_config_changed, NULL);
     host->hook(mod, "pod_cap_1", on_pod_cap_1, NULL);
     host->hook(mod, "pod_cap_2", on_pod_cap_2, NULL);
     host->hook(mod, "pod_cap_3", on_pod_cap_3_4, NULL);
     host->hook(mod, "pod_cap_4", on_pod_cap_3_4, NULL);
-    host->hook(mod, "pod_ui_pages_1", on_pod_ui_pages_1, NULL);
+    host->hook(mod, "pod_ui_pages_1", on_pod_ui_pages, NULL);
+
+    if (is_300) {
+        host->hook(mod, "pod_cap_5", on_pod_cap_5_6, NULL);
+        host->hook(mod, "pod_cap_6", on_pod_cap_5_6, NULL);
+        host->hook(mod, "pod_ui_pages_2", on_pod_ui_pages, NULL);
+    }
     return MT_OK;
 }
