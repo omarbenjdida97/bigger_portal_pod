@@ -1,0 +1,64 @@
+name: Build and Release .pkmod
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux-x64
+          - os: windows-latest
+            platform: windows-x64
+          - os: macos-latest
+            platform: macos-arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure & Build
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release
+      - name: Normalize stage layout
+        shell: bash
+        run: |
+          mkdir -p out/bin/${{ matrix.platform }}
+          cp mod.toml out/
+          find build/stage -type f \( -name "mod.so" -o -name "mod.dll" -o -name "mod.dylib" \) -exec cp {} out/bin/${{ matrix.platform }}/ \;
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage-${{ matrix.platform }}
+          path: out/
+
+  package:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Combine platforms into .pkmod
+        run: |
+          mkdir -p combined
+          cp -r artifacts/stage-linux-x64/* combined/
+          cp -r artifacts/stage-windows-x64/* combined/
+          cp -r artifacts/stage-macos-arm64/* combined/
+          VERSION="${GITHUB_REF_NAME#v}"
+          PKMOD="bigger_portal_pod-${VERSION}.pkmod"
+          (cd combined && zip -r "../${PKMOD}" .)
+          SHA=$(sha256sum "${PKMOD}" | awk '{print $1}')
+          echo "SHA256: ${SHA}"
+          echo "PKMOD=${PKMOD}" >> $GITHUB_ENV
+          echo "SHA=${SHA}" >> $GITHUB_ENV
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ env.PKMOD }}
+          body: |
+            SHA-256: `${{ env.SHA }}`
