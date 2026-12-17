@@ -1,0 +1,126 @@
+id = "bigger_portal_pod"
+name = "Bigger Portal Pod"
+version = "2.0.1"
+authors = ["Masoreshi"]
+description = "Expands the Portal Pod storage capacity from 80 up to 400 slots (20 pages)."
+license = "MIT"
+loader = ">=0.1.0 <1.0.0"
+game = ["3.0.0"]
+affects = "gameplay"
+
+[[settings]]
+key = "slots"
+type = "number"
+min = 80
+max = 400
+step = 20
+default = 400
+label = "Portal Pod slot capacity"
+
+[[hooks."3.0.0"]]
+name = "get_storage_ptr"
+target = "main+0x61a9c4"
+word = 0xd503237f
+kind = "replace"
+
+[[hooks."3.0.0"]]
+name = "count_storage_item"
+target = "main+0x61afc0"
+word = 0xd503237f
+kind = "replace"
+
+[[hooks."3.0.0"]]
+name = "pod_cap_1"
+target = "main+0x2aef98"
+word = 0xb0013529
+kind = "take_over"
+
+[[hooks."3.0.0"]]
+name = "pod_cap_2"
+target = "main+0x31d254"
+word = 0x51006ec8
+kind = "take_over"
+
+[[hooks."3.0.0"]]
+name = "pod_cap_3"
+target = "main+0x31d2f4"
+word = 0x51006d0a
+kind = "take_over"
+
+[[hooks."3.0.0"]]
+name = "pod_cap_5"
+target = "main+0x61b4c4"
+word = 0xb81ec3a8
+kind = "take_over"
+
+[[hooks."3.0.0"]]
+name = "pod_cap_6"
+target = "main+0x61b73c"
+word = 0x900119c9
+kind = "take_over"
+
+[[hooks."3.0.0"]]
+name = "pod_start_1"
+target = "main+0x2aefa4"
+word = 0xb4000056
+kind = "take_over"
+
+[[hooks."3.0.0"]]
+name = "pod_start_2"
+target = "main+0x31d264"
+word = 0x7100057f
+kind = "take_over"
+
+[[hooks."3.0.0"]]
+name = "pod_start_3"
+target = "main+0x31d300"
+word = 0x7100055f
+kind = "take_over"
+
+[[hooks."3.0.0"]]
+name = "pod_start_5"
+target = "main+0x61b4cc"
+word = 0x7100055f
+kind = "take_over"
+
+[[hooks."3.0.0"]]
+name = "pod_start_6"
+target = "main+0x61b748"
+word = 0x721f195f
+kind = "take_over"
+
+[[hooks."3.0.0"]]
+name = "pod_ui_pages_1"
+target = "main+0x1103cd0"
+word = 0x6b14001f
+kind = "take_over"
+
+[[hooks."3.0.0"]]
+name = "pod_ui_pages_2"
+target = "main+0x1104f84"
+word = 0x6b14001f
+kind = "take_over"
+
+[[hooks."3.0.0"]]
+name = "pod_ui_dots"
+target = "main+0x1103ba8"
+word = 0x710052bf
+kind = "take_over"
+
+[[hooks."3.0.0"]]
+name = "pod_ui_dots_2"
+target = "main+0x1105014"
+word = 0x710052bf
+kind = "take_over"
+
+[[hooks."3.0.0"]]
+name = "resolve_slot_pool_ptr"
+target = "main+0xf625cc"
+word = 0xd503237f
+kind = "replace"
+
+[[hooks."3.0.0"]]
+name = "get_slot_range"
+target = "main+0x31d290"
+word = 0xd503237f
+kind = "replace"
