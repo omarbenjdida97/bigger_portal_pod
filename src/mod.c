@@ -37,6 +37,9 @@ static uint8_t headers[2][8];
 static int recovery_valid;
 static int g_failed;
 static int g_online;
+static int same_identity(void);
+static int valid_headers(const uint8_t *image);
+static int capture_image(uint64_t b);
 static uint64_t last_error_frame;
 
 static void bytes_zero(void *p,size_t n) { uint8_t *b=p; while(n--) *b++=0; }
