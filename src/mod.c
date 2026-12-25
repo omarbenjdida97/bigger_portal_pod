@@ -1,6 +1,7 @@
 #include <modtopia/modtopia.h>
 #include <stdint.h>
 #include <stddef.h>
+#include <stdatomic.h>
 #include "pod_io.h"
 
 MT_DECLARE_MOD()
@@ -16,7 +17,7 @@ MT_DECLARE_MOD()
 static const MtHost *g_host;
 static MtMod *g_mod;
 static uint32_t g_pod_slots=80; /* published only after initialization */
-static uint64_t g_guest_buf;
+static _Atomic uint64_t g_guest_buf;
 static uint64_t g_allocation;
 static uint64_t g_stage_allocation;
 #define STAGE_NATIVE_CAP 200u
@@ -49,8 +50,8 @@ static void warn(const char *msg) {
     logmsg(MT_LOG_ERROR,msg);
     if(g_host->notify) g_host->notify(g_mod,msg,8.0);
 }
-static uint64_t buffer(void) {return __atomic_load_n(&g_guest_buf,__ATOMIC_ACQUIRE);}
-static void set_buffer(uint64_t b) {__atomic_store_n(&g_guest_buf,b,__ATOMIC_RELEASE);}
+static uint64_t buffer(void) {return atomic_load_explicit(&g_guest_buf,memory_order_acquire);}
+static void set_buffer(uint64_t b) {atomic_store_explicit(&g_guest_buf,b,memory_order_release);}
 static uint32_t requested_slots(void) {
     double v=g_host->config_number(g_mod,"slots");
     if(!(v>=80.0)) return 80;
@@ -202,21 +203,21 @@ static int on_save_loaded(MtMod *mod,const MtEvent *ev,void *user) {
     return MT_EVENT_CONTINUE;
 }
 static int valid_headers(const uint8_t *image) {
-    for (unsigned p=0;p<2;p++) for(unsigned i=0;i<MAX_POD_SLOTS;i++)
-        if(!bytes_equal(image+p*POOL_BYTES+i*SLOT_SIZE,headers[p],8))return 0;
-        return 1;
-}
-static int capture_image(uint64_t b) {
-    return b&&same_identity()&&save_root()==g_root&&
-    g_host->mem_read(b,data,TOTAL_BYTES)==MT_OK&&
-    g_host->mem_read(b,check,TOTAL_BYTES)==MT_OK&&bytes_equal(data,check,TOTAL_BYTES)&&valid_headers(data);
+    for (unsigned p=0;p<2;p++) {
+        for(unsigned i=0;i<MAX_POD_SLOTS;i++) {
+            if(!bytes_equal(image+p*POOL_BYTES+i*SLOT_SIZE,headers[p],8))return 0;
+        }
+    }
+    return 1;
 }
 static unsigned total_quantity(const uint8_t *image) {
     unsigned n=0;
-    for(unsigned i=0;i<MAX_POD_SLOTS*2u;i++)
+    for(unsigned i=0;i<MAX_POD_SLOTS*2u;i++) {
         if(rd32(image+i*SLOT_SIZE+8)&0x1fffu)n+=image[i*SLOT_SIZE+12];
-        return n;
+    }
+    return n;
 }
+
 static int suspect_tail_loss(const uint8_t *before,const uint8_t *after) {
     if(total_quantity(after)>=total_quantity(before))return 0;
     for(unsigned p=0;p<2;p++) {
@@ -240,17 +241,13 @@ static int guard_image(void) {
         return 1;
 }
 static int capture_image(uint64_t b) {
-    if (!b || !g_host || !g_host->mem_read) return 0;
-    if (g_host->mem_read(b, data, TOTAL_BYTES) != MT_OK) return 0;
-    if (!valid_headers(data)) return 0;
-    return 1;
+    return b&&same_identity()&&save_root()==g_root&&
+    g_host->mem_read(b,data,TOTAL_BYTES)==MT_OK&&
+    g_host->mem_read(b,check,TOTAL_BYTES)==MT_OK&&bytes_equal(data,check,TOTAL_BYTES)&&valid_headers(data);
 }
 static void save_pod_to_disk(void) {
     uint64_t b=buffer();
     if(!b||g_online||g_failed) return;
-    if(!same_identity()) {
-        warn("BPP: save identity changed. Save skipped.");return;
-    }
     if(!capture_image(b)) {
         warn("BPP: inventory capture failed. Old file preserved.");return;
     }
@@ -260,6 +257,7 @@ static void save_pod_to_disk(void) {
     }
     log_counts(data);logmsg(MT_LOG_INFO,"BPP: SaveWritten persisted successfully");
 }
+
 
 static int on_save_written(MtMod *mod,const MtEvent *ev,void *user) {
     (void)mod;(void)ev;(void)user;save_pod_to_disk();return MT_EVENT_CONTINUE;
