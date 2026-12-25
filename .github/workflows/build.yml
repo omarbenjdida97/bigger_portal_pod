@@ -1,0 +1,63 @@
+name: Bigger Portal Pod - Multi-platform build
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-latest, platform: windows-x64, binary: mod.dll}
+          - {os: ubuntu-latest, platform: linux-x64, binary: mod.so}
+          - {os: ubuntu-24.04-arm, platform: linux-arm64, binary: mod.so}
+          - {os: ubuntu-latest, platform: android-arm64, binary: mod.so}
+          - {os: macos-15, platform: macos-arm64, binary: mod.dylib}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/build.py ${{ matrix.platform }}
+      - name: Persistence and transaction tests
+        if: startsWith(matrix.platform, 'linux') || matrix.platform == 'macos-arm64'
+        run: |
+          cc -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror -Iinclude tests/test_persistence.c -o /tmp/bpp-test
+          /tmp/bpp-test
+      - name: Check ELF exports
+        if: startsWith(matrix.platform, 'linux') || matrix.platform == 'android-arm64'
+        run: |
+          readelf -h bin/${{ matrix.platform }}/mod.so
+          readelf -Ws bin/${{ matrix.platform }}/mod.so | grep 'mod_init$'
+          readelf -Ws bin/${{ matrix.platform }}/mod.so | grep 'modtopia_api_version$'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ matrix.platform }}
+          path: bin/${{ matrix.platform }}/${{ matrix.binary }}
+          if-no-files-found: error
+  universal:
+    needs: native
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-*
+          path: downloaded
+      - run: |
+          for p in windows-x64 linux-x64 linux-arm64 android-arm64 macos-arm64; do
+            mkdir -p bin/$p
+            cp downloaded/native-$p/mod.* bin/$p/
+          done
+          python scripts/pack.py
+          unzip -l dist/*.pkmod
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bigger-Portal-Pod-universel
+          path: dist/
+          if-no-files-found: error
