@@ -37,9 +37,6 @@ static uint8_t headers[2][8];
 static int recovery_valid;
 static int g_failed;
 static int g_online;
-static int same_identity(void);
-static int valid_headers(const uint8_t *image);
-static int capture_image(uint64_t b);
 static uint64_t last_error_frame;
 
 static void bytes_zero(void *p,size_t n) { uint8_t *b=p; while(n--) *b++=0; }
@@ -205,24 +202,20 @@ static int on_save_loaded(MtMod *mod,const MtEvent *ev,void *user) {
     return MT_EVENT_CONTINUE;
 }
 static int valid_headers(const uint8_t *image) {
-    for (unsigned p = 0; p < 2; p++) {
-        for (unsigned i = 0; i < MAX_POD_SLOTS; i++) {
-            if (!bytes_equal(image + p * POOL_BYTES + i * SLOT_SIZE, headers[p], 8)) {
-                return 0;
-            }
-        }
-    }
-    return 1;
+    for (unsigned p=0;p<2;p++) for(unsigned i=0;i<MAX_POD_SLOTS;i++)
+        if(!bytes_equal(image+p*POOL_BYTES+i*SLOT_SIZE,headers[p],8))return 0;
+        return 1;
 }
-
+static int capture_image(uint64_t b) {
+    return b&&same_identity()&&save_root()==g_root&&
+    g_host->mem_read(b,data,TOTAL_BYTES)==MT_OK&&
+    g_host->mem_read(b,check,TOTAL_BYTES)==MT_OK&&bytes_equal(data,check,TOTAL_BYTES)&&valid_headers(data);
+}
 static unsigned total_quantity(const uint8_t *image) {
-    unsigned n = 0;
-    for (unsigned i = 0; i < MAX_POD_SLOTS * 2u; i++) {
-        if (rd32(image + i * SLOT_SIZE + 8) & 0x1fffu) {
-            n += image[i * SLOT_SIZE + 12];
-        }
-    }
-    return n;
+    unsigned n=0;
+    for(unsigned i=0;i<MAX_POD_SLOTS*2u;i++)
+        if(rd32(image+i*SLOT_SIZE+8)&0x1fffu)n+=image[i*SLOT_SIZE+12];
+        return n;
 }
 static int suspect_tail_loss(const uint8_t *before,const uint8_t *after) {
     if(total_quantity(after)>=total_quantity(before))return 0;
@@ -246,9 +239,18 @@ static int guard_image(void) {
         }
         return 1;
 }
+static int capture_image(uint64_t b) {
+    if (!b || !g_host || !g_host->mem_read) return 0;
+    if (g_host->mem_read(b, data, TOTAL_BYTES) != MT_OK) return 0;
+    if (!valid_headers(data)) return 0;
+    return 1;
+}
 static void save_pod_to_disk(void) {
     uint64_t b=buffer();
     if(!b||g_online||g_failed) return;
+    if(!same_identity()) {
+        warn("BPP: save identity changed. Save skipped.");return;
+    }
     if(!capture_image(b)) {
         warn("BPP: inventory capture failed. Old file preserved.");return;
     }
@@ -258,6 +260,7 @@ static void save_pod_to_disk(void) {
     }
     log_counts(data);logmsg(MT_LOG_INFO,"BPP: SaveWritten persisted successfully");
 }
+
 static int on_save_written(MtMod *mod,const MtEvent *ev,void *user) {
     (void)mod;(void)ev;(void)user;save_pod_to_disk();return MT_EVENT_CONTINUE;
 }
@@ -331,7 +334,7 @@ static int on_resolve_slot_pool_ptr(MtHookCtx *ctx, void *user) {
         if(!flag||g_host->mem_read(flag+player,&active,1)!=MT_OK||active)
             return MT_CONTINUE; /* native temporary array, not permanent Pod */
     }
-    g_host->reg_set(ctx,0,b+(cid==0x1cu?POOL_BYTES:0u));
+    g_host->reg_set(ctx,0,b+(cid==0x1cu?POOL_BYTES:0ull));
     return MT_HANDLED;
 }
 static int stage_read(unsigned player,uint64_t vec,StageVec *v) {
