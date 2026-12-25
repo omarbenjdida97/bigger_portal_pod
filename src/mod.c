@@ -202,20 +202,24 @@ static int on_save_loaded(MtMod *mod,const MtEvent *ev,void *user) {
     return MT_EVENT_CONTINUE;
 }
 static int valid_headers(const uint8_t *image) {
-    for (unsigned p=0;p<2;p++) for(unsigned i=0;i<MAX_POD_SLOTS;i++)
-        if(!bytes_equal(image+p*POOL_BYTES+i*SLOT_SIZE,headers[p],8))return 0;
-        return 1;
+    for (unsigned p = 0; p < 2; p++) {
+        for (unsigned i = 0; i < MAX_POD_SLOTS; i++) {
+            if (!bytes_equal(image + p * POOL_BYTES + i * SLOT_SIZE, headers[p], 8)) {
+                return 0;
+            }
+        }
+    }
+    return 1;
 }
-static int capture_image(uint64_t b) {
-    return b&&same_identity()&&save_root()==g_root&&
-    g_host->mem_read(b,data,TOTAL_BYTES)==MT_OK&&
-    g_host->mem_read(b,check,TOTAL_BYTES)==MT_OK&&bytes_equal(data,check,TOTAL_BYTES)&&valid_headers(data);
-}
+
 static unsigned total_quantity(const uint8_t *image) {
-    unsigned n=0;
-    for(unsigned i=0;i<MAX_POD_SLOTS*2u;i++)
-        if(rd32(image+i*SLOT_SIZE+8)&0x1fffu)n+=image[i*SLOT_SIZE+12];
-        return n;
+    unsigned n = 0;
+    for (unsigned i = 0; i < MAX_POD_SLOTS * 2u; i++) {
+        if (rd32(image + i * SLOT_SIZE + 8) & 0x1fffu) {
+            n += image[i * SLOT_SIZE + 12];
+        }
+    }
+    return n;
 }
 static int suspect_tail_loss(const uint8_t *before,const uint8_t *after) {
     if(total_quantity(after)>=total_quantity(before))return 0;
